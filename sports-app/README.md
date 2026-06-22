@@ -21,7 +21,7 @@ affiliate sportsbook offers in a fast, phone-first UI.
 | Navigation | **React Navigation** (bottom tabs + native stack) | Standard, performant, deep-link ready. |
 | Server state | **TanStack Query** | Caching, retries, background refetch, offline cache, loading/error states for free. |
 | Client state | **Zustand** | Tiny, scalable, no boilerplate; great for auth/favorites/prefs. |
-| Local cache | **MMKV** (non-sensitive) | Synchronous, very fast key/value. |
+| Local cache | **AsyncStorage** (non-sensitive) | Expo Go compatible (no native build); persisted via Zustand middleware. |
 | Secure storage | **expo-secure-store** (Keychain/Keystore) | Tokens encrypted at rest. |
 | Notifications | **expo-notifications** | Push + local reminders. |
 | HTTP | **axios** with a custom resilient wrapper | Interceptors, retry/backoff, 401 refresh. |
@@ -151,7 +151,7 @@ status + retryable flag.
   extra`, or `.env`) is trivially extractable. Only *public* values live there.
 - All sports/IPTV/affiliate provider keys live on the **BFF**. The app only ever
   holds the **user's own JWT**, stored in **SecureStore** (Keychain/Keystore),
-  never in MMKV/AsyncStorage.
+  never in AsyncStorage.
 - **Tokens:** short-lived access token + refresh token; auto-refresh on `401`.
 - **Affiliate tracking URLs are signed server-side** per click (with a per-user
   `subId`) so conversions attribute correctly and links can't be tampered with.
@@ -198,20 +198,61 @@ the backend admin (the app just renders `/affiliate/offers/featured`).
 
 ---
 
-## 9. Getting started
+## 9. Building & running
+
+### Prerequisites (one-time)
+- **Node.js 18+** and **Git**
+- For cloud/installable builds: an **Expo account** — `npm i -g eas-cli && eas login`
+- For *local* native builds only: **Android Studio** (Android) and/or **Xcode + macOS** (iOS)
+
+### Step 1 — Start the mock backend (so the UI shows real-looking data)
+The app talks to a backend (the BFF). A ready-to-run stub lives in `mock-server/`:
+
+```bash
+cd sports-app/mock-server
+npm install
+npm start                    # http://localhost:4000
+```
+
+It implements every endpoint in `src/api/*` with sample fixtures, channels, and
+offers (domain contract = `src/api/types.ts`).
+
+### Step 2 — Run the app (Expo Go — fastest, no native build)
+Storage uses **AsyncStorage**, so the app runs in plain **Expo Go**: install the
+Expo Go app on your phone, then:
 
 ```bash
 cd sports-app
 npm install
-cp .env.example .env        # public config only
-npm run start               # then press i / a, or scan with Expo Go
-npm run typecheck           # tsc --noEmit
+cp .env.example .env
+# Set API_BASE_URL so the device can reach the mock server:
+#   iOS simulator / web   -> http://localhost:4000
+#   Android emulator      -> http://10.0.2.2:4000
+#   Physical device       -> http://<your-computer-LAN-ip>:4000
+npx expo start              # press i / a, or scan the QR with Expo Go
 ```
 
-The app expects a backend at `API_BASE_URL`. Until that exists, point it at a
-mock server (e.g. Mockoon / MSW / a small Express stub) implementing the
-endpoints in `src/api/*`. Domain models in `src/api/types.ts` define the
-contract.
+Verify locally any time:
+```bash
+npm run typecheck           # tsc --noEmit  (passes)
+npx expo export             # bundles JS for both platforms (passes)
+```
+
+### Step 3 — Build installable binaries (cloud, no Xcode/Android Studio)
+`eas.json` ships with `development` / `preview` / `production` profiles:
+
+```bash
+cd sports-app
+eas build -p android --profile preview   # -> installable .apk
+eas build -p ios --profile preview       # -> .ipa (needs Apple Developer acct)
+```
+Download the artifact from the link EAS prints. (For a local native build with
+the toolchains installed: `npx expo run:android` / `npx expo run:ios`.)
+
+> **Note on "build":** `npx expo export` compiles and bundles the JS for both
+> platforms — the meaningful correctness gate, and what runs in CI. Producing
+> actual `.apk`/`.ipa` device binaries requires native toolchains and is done
+> via `eas build` (cloud) or `expo run:*` (local).
 
 ---
 

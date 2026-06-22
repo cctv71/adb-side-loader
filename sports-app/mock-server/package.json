@@ -1,0 +1,14 @@
+{
+  "name": "scoreplay-mock-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mock BFF for the ScorePlay app. Implements the endpoints in src/api/* with sample data.",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.19.2"
+  }
+}

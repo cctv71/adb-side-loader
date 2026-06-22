@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { storage } from '@/services/storage';
+import { persist } from 'zustand/middleware';
+import { persistStorage } from '@/services/storage';
 import { STORAGE_KEYS } from '@/constants';
 import type { Match } from '@/api/types';
 
@@ -16,60 +17,50 @@ type FavoritesState = {
   addRecentlyViewed: (match: Match) => void;
 };
 
-type Persisted = Pick<
-  FavoritesState,
-  'favoriteMatchIds' | 'favoriteTeamIds' | 'recentlyViewed'
->;
+export const useFavoritesStore = create<FavoritesState>()(
+  persist(
+    (set, get) => ({
+      favoriteMatchIds: [],
+      favoriteTeamIds: [],
+      recentlyViewed: [],
 
-const initial = storage.getJSON<Persisted>(STORAGE_KEYS.favorites, {
-  favoriteMatchIds: [],
-  favoriteTeamIds: [],
-  recentlyViewed: [],
-});
+      toggleMatch(id) {
+        set((s) => ({
+          favoriteMatchIds: s.favoriteMatchIds.includes(id)
+            ? s.favoriteMatchIds.filter((x) => x !== id)
+            : [...s.favoriteMatchIds, id],
+        }));
+      },
 
-function persist(state: Persisted) {
-  storage.setJSON(STORAGE_KEYS.favorites, {
-    favoriteMatchIds: state.favoriteMatchIds,
-    favoriteTeamIds: state.favoriteTeamIds,
-    recentlyViewed: state.recentlyViewed,
-  });
-}
+      toggleTeam(id) {
+        set((s) => ({
+          favoriteTeamIds: s.favoriteTeamIds.includes(id)
+            ? s.favoriteTeamIds.filter((x) => x !== id)
+            : [...s.favoriteTeamIds, id],
+        }));
+      },
 
-export const useFavoritesStore = create<FavoritesState>((set, get) => ({
-  ...initial,
+      isFavoriteMatch: (id) => get().favoriteMatchIds.includes(id),
+      isFavoriteTeam: (id) => get().favoriteTeamIds.includes(id),
 
-  toggleMatch(id) {
-    set((s) => {
-      const exists = s.favoriteMatchIds.includes(id);
-      const next = exists
-        ? s.favoriteMatchIds.filter((x) => x !== id)
-        : [...s.favoriteMatchIds, id];
-      const updated = { ...s, favoriteMatchIds: next };
-      persist(updated);
-      return { favoriteMatchIds: next };
-    });
-  },
-
-  toggleTeam(id) {
-    set((s) => {
-      const exists = s.favoriteTeamIds.includes(id);
-      const next = exists
-        ? s.favoriteTeamIds.filter((x) => x !== id)
-        : [...s.favoriteTeamIds, id];
-      persist({ ...s, favoriteTeamIds: next });
-      return { favoriteTeamIds: next };
-    });
-  },
-
-  isFavoriteMatch: (id) => get().favoriteMatchIds.includes(id),
-  isFavoriteTeam: (id) => get().favoriteTeamIds.includes(id),
-
-  addRecentlyViewed(match) {
-    set((s) => {
-      const deduped = [match, ...s.recentlyViewed.filter((m) => m.id !== match.id)];
-      const next = deduped.slice(0, MAX_RECENT);
-      persist({ ...s, recentlyViewed: next });
-      return { recentlyViewed: next };
-    });
-  },
-}));
+      addRecentlyViewed(match) {
+        set((s) => ({
+          recentlyViewed: [
+            match,
+            ...s.recentlyViewed.filter((m) => m.id !== match.id),
+          ].slice(0, MAX_RECENT),
+        }));
+      },
+    }),
+    {
+      name: STORAGE_KEYS.favorites,
+      storage: persistStorage,
+      // Only persist data, not the action functions.
+      partialize: (s) => ({
+        favoriteMatchIds: s.favoriteMatchIds,
+        favoriteTeamIds: s.favoriteTeamIds,
+        recentlyViewed: s.recentlyViewed,
+      }),
+    },
+  ),
+);

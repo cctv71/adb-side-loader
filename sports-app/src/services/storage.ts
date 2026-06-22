@@ -1,15 +1,16 @@
 import * as SecureStore from 'expo-secure-store';
-import { MMKV } from 'react-native-mmkv';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createJSONStorage } from 'zustand/middleware';
 
 /**
  * Two-tier storage:
  *  - SecureStore (Keychain / Keystore) for tokens & anything sensitive.
- *  - MMKV for fast, non-sensitive local cache (favorites, prefs, recently viewed).
+ *  - AsyncStorage for non-sensitive local cache (favorites, prefs, recents),
+ *    consumed via Zustand's persist middleware.
  *
- * Never store auth tokens in MMKV/AsyncStorage — they are not encrypted at rest.
+ * AsyncStorage is used (instead of MMKV) so the app runs in plain Expo Go with
+ * no custom native build. Never store auth tokens here — it is not encrypted.
  */
-const kv = new MMKV({ id: 'scoreplay.cache' });
-
 export const storage = {
   // --- secure (tokens, sensitive) ---
   async getSecure(key: string): Promise<string | null> {
@@ -27,24 +28,7 @@ export const storage = {
   async deleteSecure(key: string): Promise<void> {
     await SecureStore.deleteItemAsync(key);
   },
-
-  // --- fast local cache (non-sensitive) ---
-  getJSON<T>(key: string, fallback: T): T {
-    const raw = kv.getString(key);
-    if (!raw) return fallback;
-    try {
-      return JSON.parse(raw) as T;
-    } catch {
-      return fallback;
-    }
-  },
-  setJSON<T>(key: string, value: T): void {
-    kv.set(key, JSON.stringify(value));
-  },
-  getString(key: string): string | undefined {
-    return kv.getString(key);
-  },
-  setString(key: string, value: string): void {
-    kv.set(key, value);
-  },
 };
+
+/** Async JSON storage adapter for Zustand persist (non-sensitive caches). */
+export const persistStorage = createJSONStorage(() => AsyncStorage);
